@@ -14362,9 +14362,14 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
         file_to_read = tempfile.NamedTemporaryFile(prefix="datemp", suffix='.png')
         final_image.convert('RGBA').save(file_to_read, "PNG")
     file_to_read.seek(0)
+    # ocr_resolution is the pixel limit for pdftoppm -scale-to, not a density.
+    ocr_dpi = get_config("ocr dpi")
+    if ocr_dpi is None:
+        ocr_dpi = 300
+    ocr_dpi = str(int(float(ocr_dpi)))
     if pdf:
         outfile = doc._pdf_page_path(page)
-        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdf$', '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', str(ocr_resolution), 'pdf']
+        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdf$', '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi, 'pdf']
         logmessage("ocr_page: piping to command " + " ".join(params))
         if TESSERACT_MODE == LOCAL:
             try:
@@ -14383,7 +14388,7 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
         logmessage("ocr_page finished with pdf page " + str(page))
         doc.commit()
         return {'indexno': indexno, 'page': page, 'doc': doc}
-    params = [TESSERACT_PATH, 'stdin', 'stdout', '-l', str(lang), '--psm', str(psm), '--dpi', str(ocr_resolution)]
+    params = [TESSERACT_PATH, 'stdin', 'stdout', '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi]
     logmessage("ocr_page: piping to command " + " ".join(params))
     if TESSERACT_MODE == LOCAL:
         try:
