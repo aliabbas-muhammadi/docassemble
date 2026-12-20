@@ -14307,15 +14307,6 @@ def ocr_pdf(*pargs, target=None, filename=None, lang=None, psm=6, dafilelist=Non
     return target
 
 
-def _ocr_dpi(image):
-    # pdftoppm -scale-to takes pixels. Read the resulting density before
-    # preprocessing strips it, since the page may not be Letter size.
-    dpi = image.info.get('dpi')
-    if dpi and 70 <= dpi[0] <= 2400:
-        return str(round(dpi[0]))
-    return str(round(float(get_config("ocr dpi") or 300)))
-
-
 def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resolution=300, psm=6, page=None, x=None, y=None, W=None, H=None, user_code=None, user=None, pdf=False, preserve_color=False):  # pylint: disable=unused-argument, invalid-name
     """Runs optical character recognition on an image or a page of a PDF file and returns the recognized text."""
     text = ''
@@ -14358,13 +14349,19 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
     else:
         the_file = path
     file_to_read = tempfile.NamedTemporaryFile(prefix="datemp")
-    if pdf and preserve_color:
+    ocr_dpi = str(ocr_resolution)
+    if doc.extension == 'pdf':
         with Image.open(the_file) as image:
-            ocr_dpi = _ocr_dpi(image)
+            # -scale-to is a pixel length. Poppler records the rendered page's DPI in the PNG.
+            density = image.info.get('dpi')
+            if density and 70 <= density[0] <= 2400:
+                ocr_dpi = str(round(density[0]))
+            else:
+                ocr_dpi = str(round(float(get_config("ocr dpi") or 300)))
+    if pdf and preserve_color:
         shutil.copyfile(the_file, file_to_read.name)
     else:
         image = Image.open(the_file)
-        ocr_dpi = _ocr_dpi(image)
         color = ImageEnhance.Color(image)
         bw = color.enhance(0.0)
         bright = ImageEnhance.Brightness(bw)
@@ -14376,45 +14373,7 @@ def ocr_page(indexno, doc=None, lang=None, pdf_to_ppm='pdf_to_ppm', ocr_resoluti
     file_to_read.seek(0)
     if pdf:
         outfile = doc._pdf_page_path(page)
-        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdfdef complex_getattr(obj, attr):
-    parts = attr.split('.')
-    while len(parts) > 1:
-        pre_attr = parts.pop(0)
-        obj = getattr(obj, pre_attr)
-    return getattr(obj, parts[0])
-
-
-def complex_hasattr(obj, attr):
-    parts = attr.split('.')
-    while len(parts) > 1:
-        pre_attr = parts.pop(0)
-        if not hasattr(obj, pre_attr):
-            return False
-        obj = getattr(obj, pre_attr)
-    return hasattr(obj, parts[0])
-
-
-def complex_delattr(obj, attr):
-    parts = attr.split('.')
-    while len(parts) > 1:
-        pre_attr = parts.pop(0)
-        obj = getattr(obj, pre_attr)
-    delattr(obj, parts[0])
-
-
-def transform_json_variables(obj):
-    """Transform an object's docassemble variables into a JSON-serializable form.
-
-    Args:
-        obj (object): Python object (may contain DAObject instances, dates,
-            etc.) to transform.
-
-    Returns:
-        object: A JSON-serializable version of ``obj``, with docassemble types
-            converted to their plain Python equivalents.
-    """
-    return transform_json_variables(obj)
-, '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi, 'pdf']
+        params = [TESSERACT_PATH, 'stdin', re.sub(r'\.pdf$', '', outfile), '-l', str(lang), '--psm', str(psm), '--dpi', ocr_dpi, 'pdf']
         logmessage("ocr_page: piping to command " + " ".join(params))
         if TESSERACT_MODE == LOCAL:
             try:
